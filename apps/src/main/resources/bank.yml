@@ -1,0 +1,33 @@
+spring:
+  application.name: ten-seconds-bank
+  threads.virtual.enabled: true
+  web.resources.static-locations: classpath:/web/
+  main.banner-mode: "off"
+  kafka:
+    bootstrap-servers: localhost:9092
+    # an event that does not get through waits in our database, not in memory
+    producer.properties: {max.block.ms: 5000, delivery.timeout.ms: 8000, request.timeout.ms: 4000}
+# /actuator/health says when each repeated task last ran without failing
+management.endpoint.health.show-details: always
+server:
+  # without HTTPS and with a password everybody knows: not to be reached from other machines
+  address: 127.0.0.1
+  servlet.session:
+    # five minutes with nobody there (Regulation (EU) 2018/389, article 4.3 d)
+    timeout: 5m
+    # cookies do not tell one port from another: each bank needs its own name
+    cookie: {name: "TEN-SECONDS-${bank.entity}", http-only: true, same-site: strict}
+bank:
+  entity: "9001"
+  clearing-url: http://localhost:8100
+  demo-data: false
+  fraud-check-url: http://localhost:8111
+  # what the clearing system and the fraud check expect from us to change the faults or answer a question; the same value as theirs
+  controls-secret: only-this-computer
+  events-topic: payments-${bank.entity}
+  # below this, a payment goes out even if the fraud check does not answer, and is marked
+  always-checked-from-cents: 50000
+  # Spanish IBANs carry the bank in four digits. These two belong to nobody.
+  directory:
+    "9001": {bic: TSBKZZAA, url: http://localhost:8101}
+    "9002": {bic: TSBKZZBB, url: http://localhost:8102}

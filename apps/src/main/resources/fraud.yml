@@ -1,0 +1,16 @@
+spring:
+  application.name: ten-seconds-fraud
+  threads.virtual.enabled: true
+  main.banner-mode: "off"
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: ${fraud.topic}-fraud-check
+      # the first time, from the beginning: the history starts there
+      auto-offset-reset: earliest
+server:
+  address: 127.0.0.1
+# what the bank sends with its questions and to silence us; the demonstration's value, for one computer where nothing hostile runs
+controls.secret: only-this-computer
+fraud:
+  topic: payments-9001

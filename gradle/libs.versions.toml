@@ -1,0 +1,16 @@
+# The versions every module shares. Spring Boot's list of versions that work together is the only one most of them need.
+[versions]
+spring-boot = "4.2.1"
+archunit = "1.5.1"
+embedded-postgres = "2.2.3"
+embedded-postgres-binaries = "19.0.0"
+node-plugin = "7.1.0"
+
+[libraries]
+spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
+embedded-postgres = { module = "io.zonky.test:embedded-postgres", version.ref = "embedded-postgres" }
+embedded-postgres-binaries-bom = { module = "io.zonky.test.postgres:embedded-postgres-binaries-bom", version.ref = "embedded-postgres-binaries" }
+
+[plugins]
+node = { id = "com.github.node-gradle.node", version.ref = "node-plugin" }

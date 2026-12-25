@@ -1,0 +1,19 @@
+# Proposes updates of what the build pins: the actions' commits, the web app's packages and the Java libraries.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+  - package-ecosystem: npm
+    directory: /web
+    schedule: {interval: weekly}
+    ignore:
+      # Angular 22 only builds with TypeScript 6.0.x (@angular/build pins ">=6.0 <6.1"); TypeScript 7 goes in with the Angular that accepts it.
+      - dependency-name: typescript
+        versions: [">=7"]
+  - package-ecosystem: gradle
+    directory: /
+    schedule: {interval: weekly}
+  - package-ecosystem: docker
+    directory: /
+    schedule: {interval: weekly}

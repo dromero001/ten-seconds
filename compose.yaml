@@ -1,0 +1,136 @@
+# Two banks with their fraud checks and the clearing system, each with its own database, and Kafka. The ports are open only to this computer.
+# The passwords protect invented money in databases that nobody outside this file can reach, and the controls' secret keeps the
+# demonstration's controls to the banks: nothing here is a secret worth the name.
+x-database: &database
+  image: postgres:18
+  environment: {POSTGRES_USER: app, POSTGRES_PASSWORD: invented, POSTGRES_DB: books}
+  healthcheck: {test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "app", "-d", "books"], interval: 1s, timeout: 3s, retries: 60}
+
+services:
+  database-a:
+    <<: *database
+    volumes: ["books-a:/var/lib/postgresql"]
+  database-b:
+    <<: *database
+    volumes: ["books-b:/var/lib/postgresql"]
+  database-clearing:
+    <<: *database
+    volumes: ["books-clearing:/var/lib/postgresql"]
+  database-fraud-a:
+    <<: *database
+    volumes: ["fraud-a:/var/lib/postgresql"]
+  database-fraud-b:
+    <<: *database
+    volumes: ["fraud-b:/var/lib/postgresql"]
+
+  kafka:
+    image: apache/kafka:4.4.0
+    restart: unless-stopped
+    volumes: ["events:/var/lib/kafka/data"]
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+
+  clearing:
+    build: .
+    image: ten-seconds
+    command: [io.github.dromero001.tenseconds.apps.clearing.ClearingApplication]
+    depends_on: {database-clearing: {condition: service_healthy}}
+    restart: unless-stopped
+    ports: ["127.0.0.1:8100:8100"]
+    environment:
+      SERVER_PORT: "8100"
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_DATASOURCE_URL: jdbc:postgresql://database-clearing/books
+      SPRING_DATASOURCE_USERNAME: app
+      SPRING_DATASOURCE_PASSWORD: invented
+      CONTROLS_SECRET: invented-too
+      CLEARING_PARTICIPANTS_TSBKZZAA_URL: http://bank-a:8101
+      CLEARING_PARTICIPANTS_TSBKZZAA_COVERINCENTS: "100000000"
+      CLEARING_PARTICIPANTS_TSBKZZBB_URL: http://bank-b:8102
+      CLEARING_PARTICIPANTS_TSBKZZBB_COVERINCENTS: "100000000"
+
+  fraud-a:
+    image: ten-seconds
+    command: [io.github.dromero001.tenseconds.apps.fraud.FraudApplication]
+    depends_on: {database-fraud-a: {condition: service_healthy}, kafka: {condition: service_started}}
+    restart: unless-stopped
+    ports: ["127.0.0.1:8111:8111"]
+    environment:
+      SERVER_PORT: "8111"
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_DATASOURCE_URL: jdbc:postgresql://database-fraud-a/books
+      SPRING_DATASOURCE_USERNAME: app
+      SPRING_DATASOURCE_PASSWORD: invented
+      SPRING_KAFKA_BOOTSTRAPSERVERS: kafka:9092
+      CONTROLS_SECRET: invented-too
+      FRAUD_TOPIC: payments-9001
+
+  fraud-b:
+    image: ten-seconds
+    command: [io.github.dromero001.tenseconds.apps.fraud.FraudApplication]
+    depends_on: {database-fraud-b: {condition: service_healthy}, kafka: {condition: service_started}}
+    restart: unless-stopped
+    ports: ["127.0.0.1:8112:8112"]
+    environment:
+      SERVER_PORT: "8112"
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_DATASOURCE_URL: jdbc:postgresql://database-fraud-b/books
+      SPRING_DATASOURCE_USERNAME: app
+      SPRING_DATASOURCE_PASSWORD: invented
+      SPRING_KAFKA_BOOTSTRAPSERVERS: kafka:9092
+      CONTROLS_SECRET: invented-too
+      FRAUD_TOPIC: payments-9002
+
+  bank-a:
+    image: ten-seconds
+    command: [io.github.dromero001.tenseconds.apps.bank.BankApplication]
+    depends_on: {database-a: {condition: service_healthy}, clearing: {condition: service_started}, fraud-a: {condition: service_started}}
+    restart: unless-stopped
+    ports: ["127.0.0.1:8101:8101"]
+    environment: &bank
+      SERVER_PORT: "8101"
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_DATASOURCE_URL: jdbc:postgresql://database-a/books
+      SPRING_DATASOURCE_USERNAME: app
+      SPRING_DATASOURCE_PASSWORD: invented
+      BANK_ENTITY: "9001"
+      BANK_DEMODATA: "true"
+      BANK_CLEARINGURL: http://clearing:8100
+      BANK_FRAUDCHECKURL: http://fraud-a:8111
+      BANK_CONTROLSSECRET: invented-too
+      SPRING_KAFKA_BOOTSTRAPSERVERS: kafka:9092
+      BANK_DIRECTORY_9001_BIC: TSBKZZAA
+      BANK_DIRECTORY_9001_URL: http://bank-a:8101
+      BANK_DIRECTORY_9002_BIC: TSBKZZBB
+      BANK_DIRECTORY_9002_URL: http://bank-b:8102
+
+  bank-b:
+    image: ten-seconds
+    command: [io.github.dromero001.tenseconds.apps.bank.BankApplication]
+    depends_on: {database-b: {condition: service_healthy}, clearing: {condition: service_started}, fraud-b: {condition: service_started}}
+    restart: unless-stopped
+    ports: ["127.0.0.1:8102:8102"]
+    environment:
+      <<: *bank
+      SERVER_PORT: "8102"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://database-b/books
+      BANK_ENTITY: "9002"
+      BANK_FRAUDCHECKURL: http://fraud-b:8112
+
+volumes:
+  fraud-a:
+  fraud-b:
+  events:
+  books-a:
+  books-b:
+  books-clearing:

@@ -1,0 +1,13 @@
+spring:
+  application.name: ten-seconds-clearing
+  threads.virtual.enabled: true
+  main.banner-mode: "off"
+management.endpoint.health.show-details: always
+server:
+  address: 127.0.0.1
+# what the banks send to change the faults; the demonstration's value, for one computer where nothing hostile runs
+controls.secret: only-this-computer
+clearing:
+  participants:
+    TSBKZZAA: {url: http://localhost:8101, cover-in-cents: 100000000}
+    TSBKZZBB: {url: http://localhost:8102, cover-in-cents: 100000000}
